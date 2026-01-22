@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Thi Thử Điều Dưỡng - 40 Phút</title>
+    <style>
+        :root { --primary: #0284c7; --success: #16a34a; --danger: #ef4444; --bg: #f1f5f9; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); padding: 10px; line-height: 1.6; }
+        .container { max-width: 800px; margin: auto; background: white; padding: 25px; border-radius: 12px; shadow: 0 4px 6px rgba(0,0,0,0.1); position: relative; }
+        
+        /* Đồng hồ đếm ngược cố định */
+        #timer-box { 
+            position: sticky; top: 10px; right: 10px; z-index: 1000;
+            background: #fff; border: 2px solid var(--danger); color: var(--danger);
+            padding: 10px 20px; border-radius: 50px; font-weight: bold; font-size: 20px;
+            text-align: center; box-shadow: 0 4px 10px rgba(0,0,0,0.1); width: fit-content; margin: 0 auto 20px auto;
+        }
+
+        h1 { text-align: center; color: var(--primary); font-size: 22px; margin-bottom: 20px; text-transform: uppercase; }
+        .question-card { margin-bottom: 20px; padding: 15px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+        .question-title { font-weight: bold; margin-bottom: 10px; display: block; color: #1e293b; }
+        .options label { display: block; margin: 8px 0; cursor: pointer; padding: 10px; border-radius: 6px; border: 1px solid #f1f5f9; }
+        .options label:hover { background: #eff6ff; }
+        input[type="radio"] { margin-right: 10px; transform: scale(1.2); }
+        
+        #submit-btn { width: 100%; padding: 15px; background: var(--primary); color: white; border: none; border-radius: 8px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        #submit-btn:disabled { background: #cbd5e1; cursor: not-allowed; }
+
+        #result-area { display: none; margin-top: 30px; border-top: 3px solid var(--primary); padding-top: 20px; }
+        .score-display { text-align: center; font-size: 24px; font-weight: bold; margin-bottom: 15px; }
+        .review-card { background: #fff1f2; border-left: 5px solid var(--danger); padding: 15px; margin-bottom: 15px; border-radius: 4px; }
+        .advice { color: var(--success); font-weight: bold; display: block; margin-top: 5px; }
+        .correct-ans { color: var(--primary); font-weight: bold; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div id="timer-box">Thời gian còn lại: <span id="time">40:00</span></div>
+    
+    <h1>BÀI THI TRẮC NGHIỆM ĐIỀU DƯỠNG</h1>
+
+    <form id="quiz-form">
+        <div id="quiz-content"></div>
+        <button type="button" id="submit-btn" onclick="checkQuiz()">NỘP BÀI THI</button>
+    </form>
+
+    <div id="result-area">
+        <div class="score-display" id="score-text"></div>
+        <p id="rank-comment" style="text-align:center; font-weight:500;"></p>
+        <h3>Chi tiết lỗi sai và Lời khuyên:</h3>
+        <div id="error-details"></div>
+    </div>
+</div>
+
+<script>
+    // Dữ liệu từ file tracnghiemdd.docx
+    const questions = [
+        { q: "Câu 1. Thời điểm nào bắt buộc phải rửa tay theo quy định của WHO?", options: ["Trước khi tiếp xúc người bệnh", "Sau khi tiếp xúc dịch tiết", "Sau khi tiếp xúc môi trường xung quanh người bệnh", "Tất cả các đáp án trên"], a: "D", note: "Tuân thủ 5 thời điểm rửa tay để bảo vệ NB và chính mình." },
+        { q: "Câu 2. Phương tiện phòng hộ cá nhân KHÔNG bao gồm:", options: ["Găng tay", "Khẩu trang", "Áo choàng", "Đồng hồ đeo tay"], a: "D", note: "Đồng hồ không giúp phòng hộ và khó vệ sinh." },
+        { q: "Câu 3. Kim tiêm đã sử dụng phải được xử lý như thế nào?", options: ["Bẻ cong kim trước khi bỏ", "Đậy lại nắp kim", "Bỏ ngay vào hộp an toàn", "Rửa sạch rồi bỏ vào thùng rác"], a: "C", note: "Phải bỏ ngay vào hộp an toàn, không đậy nắp kim để tránh kim đâm." },
+        { q: "Câu 4. Nhiệt độ cơ thể bình thường của người trưởng thành là:", options: ["35 – 36°C", "36,5 – 37,5°C", "37,8 – 38,5°C", "> 38,5°C"], a: "B", note: "Chỉ số bình thường là 36.5 - 37.5 độ C." },
+        { q: "Câu 5. Huyết áp bình thường của người trưởng thành là:", options: ["90/60 mmHg", "100/70 mmHg", "120/80 mmHg", "140/90 mmHg"], a: "C", note: "HA lý tưởng là 120/80 mmHg." },
+        { q: "Câu 6. Vị trí đo mạch ngoại vi thường dùng nhất là:", options: ["Mạch cảnh", "Mạch đùi", "Mạch quay", "Mạch khoeo"], a: "C", note: "Mạch quay dễ tìm và đo chính xác nhất." },
+        { q: "Câu 7. Nguyên tắc “5 đúng” trong dùng thuốc KHÔNG bao gồm:", options: ["Đúng người bệnh", "Đúng thuốc", "Đúng giá tiền", "Đúng liều"], a: "C", note: "Đúng giá tiền không thuộc quy tắc an toàn dùng thuốc." },
+        { q: "Câu 8. Đường tiêm nào có tốc độ hấp thu nhanh nhất?", options: ["Tiêm dưới da", "Tiêm bắp", "Tiêm tĩnh mạch", "Tiêm trong da"], a: "C", note: "Tiêm tĩnh mạch đưa trực tiếp vào máu nên nhanh nhất." },
+        { q: "Câu 9. Khi phát hiện người bệnh có phản ứng bất thường sau dùng thuốc, điều dưỡng cần làm gì đầu tiên?", options: ["Ghi hồ sơ", "Ngưng thuốc và báo bác sĩ", "Cho người bệnh nghỉ ngơi", "Theo dõi thêm"], a: "B", note: "Ưu tiên ngưng thuốc ngay lập tức để hạn chế dị ứng." },
+        { q: "Câu 10. Tư thế Fowler thường dùng cho người bệnh:", options: ["Gãy xương chi dưới", "Khó thở", "Choáng", "Sau gây mê"], a: "B", note: "Nửa nằm nửa ngồi giúp NB dễ thở hơn." },
+        { q: "Câu 11. Dấu hiệu sớm của nhiễm trùng vết mổ là:", options: ["Vết mổ khô", "Da hồng nhạt", "Sưng, nóng, đỏ, đau", "Không đau"], a: "C", note: "Tình trạng viêm biểu hiện qua sưng, nóng, đỏ, đau." },
+        { q: "Câu 12. Khi thay băng vết thương, nguyên tắc đúng là:", options: ["Từ bẩn đến sạch", "Từ trong ra ngoài", "Từ sạch đến bẩn", "Tùy ý"], a: "C", note: "Luôn vệ sinh từ vùng sạch nhất đến vùng bẩn nhất." },
+        { q: "Câu 13. Khi giao tiếp với người bệnh, điều dưỡng cần:", options: ["Nói nhanh cho xong", "Tránh giao tiếp bằng mắt", "Lắng nghe và tôn trọng", "Chỉ hỏi khi cần"], a: "C", note: "Lắng nghe là yếu tố cốt lõi trong chăm sóc." },
+        { q: "Câu 14. Thông tin bệnh án của người bệnh:", options: ["Có thể kể cho người khác", "Chỉ chia sẻ khi được phép", "Đăng lên mạng xã hội", "Không cần bảo mật"], a: "B", note: "Hồ sơ bệnh án phải được bảo mật tuyệt đối." },
+        { q: "Câu 15. Khi người bệnh cáu gắt, điều dưỡng nên:", options: ["Cãi lại", "Bỏ đi", "Giữ bình tĩnh, giải thích nhẹ nhàng", "Phớt lờ"], a: "C", note: "Bình tĩnh giúp giải quyết mâu thuẫn chuyên nghiệp." },
+        { q: "Câu 16. Người bệnh chóng mặt, tụt huyết áp đột ngột, điều dưỡng cần:", options: ["Cho ăn ngay", "Cho nằm đầu thấp, báo bác sĩ", "Để ngồi dậy", "Cho về phòng"], a: "B", note: "Nằm đầu thấp giúp máu về não tốt hơn." },
+        { q: "Câu 17. Khi phát hiện người bệnh ngã trong buồng bệnh, việc làm đúng là:", options: ["Đỡ dậy ngay", "Báo bác sĩ, đánh giá tình trạng", "Mắng người bệnh", "Ghi sổ sau"], a: "B", note: "Đánh giá chấn thương trước khi di chuyển NB." },
+        { q: "Câu 18. Thứ tự đúng khi mang phương tiện phòng hộ cá nhân (PPE) là:", options: ["Áo choàng – khẩu trang – găng tay", "Găng tay – khẩu trang – áo choàng", "Khẩu trang – áo choàng – găng tay", "Áo choàng – găng tay – khẩu trang"], a: "C", note: "Khẩu trang -> Áo choàng -> Găng tay là thứ tự chuẩn." },
+        { q: "Câu 19. Dung dịch sát khuẩn tay nhanh có hiệu quả nhất khi:", options: ["Tay bẩn rõ", "Tay dính máu", "Tay không bẩn nhìn thấy", "Sau khi rửa tay bằng xà phòng"], a: "C", note: "Nếu có vết bẩn hữu cơ rõ ràng, phải rửa nước." },
+        { q: "Câu 20. Rác thải y tế sắc nhọn được phân loại vào:", options: ["Túi màu xanh", "Túi màu vàng", "Túi màu đen", "Hộp an toàn"], a: "D", note: "Vật sắc nhọn phải vào thùng nhựa cứng." },
+        { q: "Câu 21. Thời điểm thích hợp nhất để vệ sinh cá nhân cho người bệnh là:", options: ["Khi điều dưỡng rảnh", "Theo yêu cầu người nhà", "Khi tình trạng người bệnh cho phép", "Ban đêm"], a: "C", note: "Vệ sinh dựa trên sức khỏe thực tế của NB." },
+        { q: "Câu 22. Khi xoay trở người bệnh nằm lâu ngày, mục đích chính là:", options: ["Giúp người bệnh ngủ ngon", "Tránh loét tỳ đè", "Dễ thay ga", "Dễ theo dõi"], a: "B", note: "Thay đổi điểm tỳ đè để tránh hoại tử da." },
+        { q: "Câu 23. Vị trí dễ bị loét tỳ đè nhất là:", options: ["Cẳng tay", "Bụng", "Gót chân", "Bắp tay"], a: "C", note: "Gót chân là vùng xương nhô dễ loét nhất." },
+        { q: "Câu 24. Khi cho người bệnh ăn qua sonde dạ dày, việc cần làm đầu tiên là:", options: ["Cho ăn ngay", "Kiểm tra vị trí sonde", "Đặt người bệnh nằm đầu thấp", "Rút sonde ra"], a: "B", note: "Tránh bơm thức ăn vào nhầm phổi." },
+        { q: "Câu 25. Tư thế đúng khi cho người bệnh ăn uống là:", options: ["Nằm thẳng", "Nằm đầu thấp", "Nửa nằm nửa ngồi", "Nằm nghiêng"], a: "C", note: "Giúp NB nuốt tốt và không sặc thức ăn." },
+        { q: "Câu 26. Dấu hiệu mất nước thường gặp là:", options: ["Da hồng hào", "Môi ẩm", "Khát nước, da khô", "Tiểu nhiều"], a: "C", note: "Da khô, môi se, khát là triệu chứng điển hình." },
+        { q: "Câu 27. Ghi chép điều dưỡng cần đảm bảo:", options: ["Viết nhanh", "Viết theo cảm tính", "Chính xác – trung thực – kịp thời", "Viết cho đủ"], a: "C", note: "Hồ sơ y tế cần tính chính xác và pháp lý." },
+        { q: "Câu 28. Khi ghi sai trong hồ sơ điều dưỡng, cách xử lý đúng là:", options: ["Tẩy xóa", "Dán giấy che", "Gạch 1 đường, ký tên", "Bỏ qua"], a: "C", note: "Không tẩy xóa hồ sơ bệnh án." },
+        { q: "Câu 29. Hồ sơ bệnh án có vai trò:", options: ["Chỉ để lưu trữ", "Căn cứ pháp lý và chăm sóc người bệnh", "Không quan trọng", "Chỉ bác sĩ cần"], a: "B", note: "Là căn cứ bảo vệ nhân viên y tế và NB." },
+        { q: "Câu 30. Dấu hiệu ngừng tuần hoàn là:", options: ["Thở nhanh", "Không mạch, không thở", "Huyết áp cao", "Đau ngực"], a: "B", note: "Ngừng thở và mất mạch là tình trạng cấp cứu khẩn." },
+        { q: "Câu 31. Tần số ép tim ngoài lồng ngực ở người lớn là:", options: ["60–80 lần/phút", "80–100 lần/phút", "100–120 lần/phút", ">120 lần/phút"], a: "C", note: "Ép tim 100-120 lần/phút theo chuẩn AHA." },
+        { q: "Câu 32. Khi gặp người bệnh co giật, điều dưỡng KHÔNG nên:", options: ["Giữ an toàn đường thở", "Đặt vật cứng vào miệng", "Theo dõi thời gian co giật", "Báo bác sĩ"], a: "B", note: "Đặt vật cứng có thể làm gãy răng NB." },
+        { q: "Câu 33. Khi người bệnh lo lắng trước thủ thuật, điều dưỡng nên:", options: ["Tránh tiếp xúc", "Giải thích, trấn an", "Làm nhanh cho xong", "Nhờ người khác"], a: "B", note: "Tâm lý thoải mái giúp thủ thuật an toàn hơn." },
+        { q: "Câu 34. Yếu tố quan trọng nhất trong giao tiếp điều dưỡng là:", options: ["Nói nhiều", "Lắng nghe", "Nói to", "Nói nhanh"], a: "B", note: "Thấu hiểu bắt đầu bằng lắng nghe." },
+        { q: "Câu 35. Điều dưỡng sinh viên khi thực hiện kỹ thuật phải:", options: ["Tự ý làm", "Có sự giám sát", "Làm theo ý mình", "Không cần xin phép"], a: "B", note: "Phải có GV hoặc ĐD hướng dẫn giám sát." },
+        { q: "Câu 36. Điều dưỡng KHÔNG được phép:", options: ["Báo cáo sai sót", "Học hỏi thêm", "Nhận tiền của người bệnh", "Hỏi bác sĩ"], a: "C", note: "Nhận tiền là vi phạm y đức." },
+        { q: "Câu 37. Khi không biết làm kỹ thuật, sinh viên điều dưỡng nên:", options: ["Tự làm thử", "Bỏ qua", "Hỏi người hướng dẫn", "Làm theo bạn"], a: "C", note: "Hỏi để đảm bảo an toàn tính mạng NB." },
+        { q: "Câu 38. Khi bị người bệnh phàn nàn, điều dưỡng cần:", options: ["Tranh cãi", "Im lặng bỏ đi", "Lắng nghe và báo cáo", "Phớt lờ"], a: "C", note: "Ghi nhận để cải thiện chất lượng phục vụ." },
+        { q: "Câu 39. Dấu hiệu nhiễm khuẩn toàn thân có thể là:", options: ["Sốt cao", "Mạch nhanh", "Thở nhanh", "Tất cả đáp án trên"], a: "D", note: "Nhiễm khuẩn ảnh hưởng đa cơ quan gây sốt, mạch/thở nhanh." },
+        { q: "Câu 40. Khi đo SpO2, vị trí thường dùng là:", options: ["Tai", "Ngón tay", "Trán", "Cổ chân"], a: "B", note: "Đầu ngón tay là nơi đo độ bão hòa oxy tốt nhất." }
+    ];
+
+    // Hiển thị nội dung
+    const quizContainer = document.getElementById('quiz-content');
+    questions.forEach((item, index) => {
+        const div = document.createElement('div');
+        div.className = 'question-card';
+        div.innerHTML = `
+            <span class="question-title">${item.q}</span>
+            <div class="options">
+                ${item.options.map((opt, i) => `
+                    <label>
+                        <input type="radio" name="q${index}" value="${['A','B','C','D'][i]}">
+                        ${['A','B','C','D'][i]}. ${opt}
+                    </label>
+                `).join('')}
+            </div>
+        `;
+        quizContainer.appendChild(div);
+    });
+
+    // Quản lý đồng hồ đếm ngược
+    let timeInSeconds = 40 * 60;
+    const timerDisplay = document.getElementById('time');
+    const timerInterval = setInterval(() => {
+        let minutes = Math.floor(timeInSeconds / 60);
+        let seconds = timeInSeconds % 60;
+        timerDisplay.innerText = `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        
+        if (timeInSeconds <= 0) {
+            clearInterval(timerInterval);
+            alert("Hết thời gian làm bài! Hệ thống sẽ tự động nộp.");
+            checkQuiz();
+        }
+        timeInSeconds--;
+    }, 1000);
+
+    function checkQuiz() {
+        clearInterval(timerInterval); // Dừng đồng hồ
+        document.getElementById('submit-btn').disabled = true;
+        
+        const form = document.getElementById('quiz-form');
+        let score = 0;
+        let errorsHTML = "";
+
+        questions.forEach((item, index) => {
+            const selected = form.elements[`q${index}`].value;
+            if (selected === item.a) {
+                score++;
+            } else {
+                errorsHTML += `
+                    <div class="review-card">
+                        <strong>Lỗi sai tại ${item.q.split('.')[0]}:</strong> Bạn chọn ${selected || "Trống"} 
+                        - <span class="correct-ans">Đáp án đúng là: ${item.a}</span>
+                        <span class="advice">Gợi ý: ${item.note}</span>
+                    </div>
+                `;
+            }
+        });
+
+        document.getElementById('result-area').style.display = 'block';
+        document.getElementById('score-text').innerText = `Kết quả thi: ${score} / ${questions.length} câu đúng`;
+        
+        let comment = "";
+        if (score >= 35) comment = "🥇 Kết quả Xuất sắc! Bạn đã sẵn sàng cho kỳ thi.";
+        else if (score >= 25) comment = "🥈 Kết quả Khá. Hãy xem lại các câu sai để chắc chắn hơn.";
+        else comment = "⚠️ Bạn cần ôn luyện thêm. Đừng bỏ qua các lời khuyên bên dưới.";
+        
+        document.getElementById('rank-comment').innerText = comment;
+        document.getElementById('error-details').innerHTML = errorsHTML || "<p style='color:green; text-align:center;'>Quá giỏi! Bạn đã trả lời đúng tất cả 40 câu.</p>";
+        
+        window.scrollTo({ top: document.getElementById('result-area').offsetTop - 20, behavior: 'smooth' });
+    }
+</script>
+
+</body>
+</html>
